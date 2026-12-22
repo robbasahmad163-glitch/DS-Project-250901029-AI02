@@ -1,3 +1,6 @@
+#include <chrono>
+#include <iomanip>
+#include <memory>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -50,8 +53,141 @@ void display(const Vehicle& v)
          << "\nVehicle: " << v.vehicleName << "\nYear: " << v.modelYear << "\n";
 }
 
-int main()
+using Timer = chrono::steady_clock;
+
+double millisecondsSince(Timer::time_point start)
 {
+    return chrono::duration<double, milli>(Timer::now() - start).count();
+}
+
+template<class Structure>
+void measure(const string& name, Vehicle* rows, int n)
+{
+    Structure index;
+    const int queries = 1000;
+    const int ranges = 50;
+    const int edits = 200;
+    int ids[queries], low[ranges], expected[ranges] = {};
+    Vehicle extra[edits];
+
+    for (int i = 0; i < queries; ++i)
+        ids[i] = rows[i * n / queries].registrationID;
+
+    for (int i = 0; i < ranges; ++i)
+    {
+        low[i] = rows[i * n / ranges].registrationID;
+        for (int j = 0; j < n; ++j)
+        {
+            int id = rows[j].registrationID;
+            if (id >= low[i] && id <= low[i] + 99)
+                ++expected[i];
+        }
+    }
+
+    for (int i = 0; i < edits; ++i)
+        extra[i] = {200001 + (i * 73) % edits, "Test", "Car", 2025};
+
+    auto start = Timer::now();
+    index.loadUnique(rows, n);
+    double build = millisecondsSince(start);
+
+    const Vehicle* hits[queries];
+    start = Timer::now();
+    for (int i = 0; i < queries; ++i)
+        hits[i] = index.search(ids[i]);
+    double search = millisecondsSince(start);
+    for (int i = 0; i < queries; ++i)
+        if (!hits[i] || hits[i]->registrationID != ids[i])
+            throw runtime_error("Search failed");
+
+    int counts[ranges];
+    start = Timer::now();
+    for (int i = 0; i < ranges; ++i)
+        counts[i] = index.rangeSearch(low[i], low[i] + 99, false);
+    double range = millisecondsSince(start);
+    for (int i = 0; i < ranges; ++i)
+        if (counts[i] != expected[i])
+            throw runtime_error("Range count failed");
+
+    int inserted = 0, updated = 0, removed = 0;
+    start = Timer::now();
+    for (int i = 0; i < edits; ++i)
+        inserted += index.insert(extra[i]);
+    double insertion = millisecondsSince(start);
+    if (inserted != edits)
+        throw runtime_error("Insertion failed");
+
+    Vehicle changes[edits];
+    for (int i = 0; i < edits; ++i)
+    {
+        changes[i] = rows[i * n / edits];
+        changes[i].ownerName = "Changed";
+    }
+    start = Timer::now();
+    for (int i = 0; i < edits; ++i)
+        updated += index.update(changes[i]);
+    double update = millisecondsSince(start);
+    if (updated != edits)
+        throw runtime_error("Update failed");
+    for (int i = 0; i < edits; ++i)
+    {
+        const Vehicle* v = index.search(changes[i].registrationID);
+        if (!v || v->ownerName != "Changed")
+            throw runtime_error("Owner verification failed");
+    }
+
+    start = Timer::now();
+    for (int i = 0; i < edits; ++i)
+        removed += index.remove(changes[i].registrationID);
+    double deletion = millisecondsSince(start);
+    if (removed != edits || index.rangeSearch(100001, 200200, false) != n)
+        throw runtime_error("Record count failed");
+    for (int i = 0; i < edits; ++i)
+        if (index.search(changes[i].registrationID) || !index.search(extra[i].registrationID))
+            throw runtime_error("Final key check failed");
+
+    cout << n << ',' << name << ',' << build << ',' << search << ','
+         << range << ',' << insertion << ',' << update << ',' << deletion << endl;
+}
+
+int benchmark()
+{
+    unique_ptr<Vehicle[]> rows(new Vehicle[100000]);
+    if (loadDataset(rows.get(), 100000) != 100000)
+        throw runtime_error("Need 100000 records in vehicles.csv");
+
+    cout << fixed << setprecision(6);
+    cout << "N,structure,build_ms,search1000_ms,range50_ms,insert200_ms,update200_ms,delete200_ms\n";
+    for (int n : {10000, 25000, 50000, 100000})
+    {
+        measure<LinkedList>("Linked List", rows.get(), n);
+        measure<BST>("BST", rows.get(), n);
+        measure<AVL>("AVL", rows.get(), n);
+    }
+    cout << "All 12 benchmark checks passed.\n";
+    return 0;
+}
+
+int main(int argc, char* argv[])
+{
+    if (argc == 2 && string(argv[1]) == "--benchmark")
+    {
+        try
+        {
+            return benchmark();
+        }
+        catch (const exception& error)
+        {
+            cerr << "Benchmark stopped: " << error.what() << '\n';
+            return 1;
+        }
+    }
+    if (argc != 1)
+    {
+        cerr << "Usage: ./vehicle [--benchmark]\n";
+        return 1;
+    }
+
     LinkedList list;
     BST bst;
     AVL avl;

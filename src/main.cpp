@@ -16,6 +16,36 @@ bool testRotation(int a, int b, int c)
         && tree.search(a) && tree.search(b) && tree.search(c);
 }
 
+bool testDeletion()
+{
+    AVL small;
+    if (small.remove(10))
+        return false;
+
+    int ids[] = {40, 20, 60, 10, 30, 50, 70};
+    for (int id : ids)
+        small.insert({id, "Test", "Car", 2020});
+
+    int deleted[] = {10, 20, 40};
+    for (int id : deleted)
+    {
+        if (!small.remove(id) || small.search(id) || !small.isBalanced())
+            return false;
+    }
+
+    if (!small.search(30) || !small.search(50) ||
+        !small.search(60) || !small.search(70))
+        return false;
+
+    AVL rotation;
+    int keys[] = {4, 2, 5, 1, 3};
+    for (int id : keys)
+        rotation.insert({id, "Test", "Car", 2020});
+
+    return rotation.remove(5) && rotation.isBalanced()
+        && rotation.rangeSearch(1, 5) == 4;
+}
+
 int main()
 {
     if (!testRotation(30, 20, 10) || !testRotation(10, 20, 30) ||
@@ -75,5 +105,41 @@ int main()
     }
 
     cout << "AVL balance and stored heights verified." << endl;
+    if (!testDeletion())
+    {
+        cout << "Deletion test failed." << endl;
+        return 1;
+    }
+    cout << "All three deletion cases and rebalancing passed." << endl;
+
+    v.ownerName = "Ahmed";
+    if (!tree.update(v))
+        return 1;
+
+    Vehicle* updated = tree.search(v.registrationID);
+    if (updated == nullptr || updated->ownerName != "Ahmed")
+        return 1;
+    cout << "Updated owner: " << updated->ownerName << endl;
+
+    if (!tree.remove(v.registrationID) || tree.search(v.registrationID) ||
+        tree.remove(v.registrationID) || tree.update(v) || !tree.isBalanced())
+    {
+        cout << "Record removal check failed." << endl;
+        return 1;
+    }
+    cout << "Deletion verified. Tree is balanced." << endl;
+
+    cout << "Range search results:" << endl;
+    int total = tree.rangeSearch(100001, 100005, true);
+    cout << "Total vehicles found: " << total << endl;
+
+    if (total != 5 || tree.rangeSearch(100001, 100001) != 1 ||
+        tree.rangeSearch(100005, 100001) != 0 ||
+        tree.rangeSearch(200001, 200010) != 0)
+    {
+        cout << "Range test failed." << endl;
+        return 1;
+    }
+    cout << "All AVL tests passed." << endl;
     return 0;
 }

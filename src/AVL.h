@@ -1,6 +1,7 @@
 #ifndef AVL_H
 #define AVL_H
 
+#include <iostream>
 #include "Vehicle.h"
 
 class AVL
@@ -99,9 +100,69 @@ private:
         else if (v.registrationID > node->data.registrationID)
             node->right = insertNode(node->right, v, added);
         else
-            return node; // Duplicate ID
+            return node;
 
         return rebalance(node);
+    }
+
+    Node* deleteNode(Node* node, int id, bool& removed)
+    {
+        if (node == nullptr)
+            return nullptr;
+
+        if (id < node->data.registrationID)
+            node->left = deleteNode(node->left, id, removed);
+        else if (id > node->data.registrationID)
+            node->right = deleteNode(node->right, id, removed);
+        else
+        {
+            removed = true;
+
+            if (node->left == nullptr || node->right == nullptr)
+            {
+                Node* child = node->left;
+                if (child == nullptr)
+                    child = node->right;
+
+                delete node;
+                return child;
+            }
+
+            Node* successor = node->right;
+            while (successor->left != nullptr)
+                successor = successor->left;
+
+            node->data = successor->data;
+            node->right = deleteNode(node->right, node->data.registrationID, removed);
+        }
+
+        return rebalance(node);
+    }
+
+    int findRange(Node* node, int low, int high, bool show) const
+    {
+        if (node == nullptr)
+            return 0;
+
+        const Vehicle& v = node->data;
+        int id = v.registrationID;
+        int count = 0;
+
+        if (id > low)
+            count += findRange(node->left, low, high, show);
+
+        if (id >= low && id <= high)
+        {
+            count++;
+            if (show)
+                std::cout << id << " " << v.ownerName << " "
+                          << v.vehicleName << " " << v.modelYear << '\n';
+        }
+
+        if (id < high)
+            count += findRange(node->right, low, high, show);
+
+        return count;
     }
 
     int checkHeight(Node* node) const
@@ -163,6 +224,31 @@ public:
         }
 
         return nullptr;
+    }
+
+    bool remove(int id)
+    {
+        bool removed = false;
+        root = deleteNode(root, id, removed);
+        return removed;
+    }
+
+    bool update(const Vehicle& v)
+    {
+        Vehicle* found = search(v.registrationID);
+        if (found == nullptr)
+            return false;
+
+        *found = v;
+        return true;
+    }
+
+    int rangeSearch(int low, int high, bool show = false) const
+    {
+        if (low > high)
+            return 0;
+
+        return findRange(root, low, high, show);
     }
 
     void loadUnique(const Vehicle vehicles[], int size)

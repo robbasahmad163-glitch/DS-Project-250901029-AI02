@@ -1,0 +1,19 @@
+# Compiled C++ files
+*.exe
+*.o
+*.out
+*.dSYM/
+vehicle
+main
+
+# macOS files
+.DS_Store
+
+# VS Code settings
+.vscode/
+
+# Generated dataset
+vehicles.csv
+
+# Cache files
+__pycache__/

@@ -1,7 +1,7 @@
 #include <iostream>
 #include "Vehicle.h"
 #include "Dataset.h"
-#include "LinkedList.h"
+#include "BST.h"
 
 using namespace std;
 
@@ -16,19 +16,21 @@ int main()
     if (count != size)
     {
         cout << "Dataset loading failed." << endl;
+
         delete[] vehicles;
+
         return 1;
     }
 
     cout << "Total records loaded: " << count << endl;
 
-    LinkedList list;
+    BST tree;
 
-    list.loadUnique(vehicles, count);
+    tree.loadUnique(vehicles, count);
 
-    cout << "Linked List created successfully." << endl;
+    cout << "BST created successfully." << endl;
 
-    Vehicle* result = list.search(106110);
+    Vehicle* result = tree.search(106110);
 
     if (result != nullptr)
     {
@@ -40,33 +42,56 @@ int main()
         cout << "Year: " << result->modelYear << endl;
     }
 
+    else
+    {
+        cout << "Vehicle not found." << endl;
+    }
+
     Vehicle v = {200001, "Robbas", "Honda Civic", 2025};
 
-    if (list.insert(v))
+    if (tree.insert(v))
     {
         cout << "\nVehicle inserted successfully." << endl;
     }
 
-    if (!list.insert(v))
+    if (!tree.insert(v))
     {
         cout << "Duplicate ID detected." << endl;
     }
 
-    v.ownerName = "Ahmed";
-
-    if (list.update(v))
+    if (tree.search(999999) == nullptr)
     {
-        cout << "Vehicle updated successfully." << endl;
+        cout << "Vehicle not found." << endl;
     }
 
-    if (list.remove(200001))
+    v.ownerName = "Ahmed";
+
+    if (tree.update(v))
+    {
+        cout << "\nVehicle updated successfully." << endl;
+    }
+
+    Vehicle* updated = tree.search(200001);
+
+    if (updated != nullptr)
+    {
+        cout << "Updated Owner: "
+             << updated->ownerName << endl;
+    }
+
+    if (tree.remove(200001))
     {
         cout << "Vehicle deleted successfully." << endl;
     }
 
+    if (tree.search(200001) == nullptr)
+    {
+        cout << "Deletion verified." << endl;
+    }
+
     cout << "\nRange Search Results:" << endl;
 
-    int total = list.rangeSearch(100001, 100005, true);
+    int total = tree.rangeSearch(100001, 100005, true);
 
     cout << "Total vehicles found: " << total << endl;
 

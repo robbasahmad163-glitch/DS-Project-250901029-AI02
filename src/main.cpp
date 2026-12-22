@@ -1,3 +1,8 @@
+#include <cerrno>
+#include <spawn.h>
+#include <sys/resource.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #include <chrono>
 #include <iomanip>
 #include <memory>
@@ -12,6 +17,23 @@
 #include "AVL.h"
 
 using namespace std;
+
+extern char** environ;
+
+double peakMemoryMB()
+{
+    struct rusage usage = {};
+    if (getrusage(RUSAGE_SELF, &usage) != 0 || usage.ru_maxrss <= 0)
+        throw runtime_error("Could not read peak resident memory");
+
+#if defined(__APPLE__)
+    return usage.ru_maxrss / 1000000.0;
+#elif defined(__linux__)
+    return usage.ru_maxrss * 1024.0 / 1000000.0;
+#else
+#error This benchmark supports macOS and Linux.
+#endif
+}
 
 string readText(const string& prompt)
 {
@@ -147,22 +169,60 @@ void measure(const string& name, Vehicle* rows, int n)
             throw runtime_error("Final key check failed");
 
     cout << n << ',' << name << ',' << build << ',' << search << ','
-         << range << ',' << insertion << ',' << update << ',' << deletion << endl;
+         << range << ',' << insertion << ',' << update << ',' << deletion
+         << ',' << setprecision(3) << peakMemoryMB() << endl;
 }
 
-int benchmark()
+int benchmarkCase(const string& kind, const string& sizeText)
 {
-    unique_ptr<Vehicle[]> rows(new Vehicle[100000]);
-    if (loadDataset(rows.get(), 100000) != 100000)
-        throw runtime_error("Need 100000 records in vehicles.csv");
+    int n = stoi(sizeText);
+    if (to_string(n) != sizeText ||
+        (n != 10000 && n != 25000 && n != 50000 && n != 100000))
+        throw runtime_error("Invalid benchmark size");
+
+    unique_ptr<Vehicle[]> rows(new Vehicle[n]);
+    if (loadDataset(rows.get(), n) != n)
+        throw runtime_error("Check vehicles.csv for missing records");
 
     cout << fixed << setprecision(6);
-    cout << "N,structure,build_ms,search1000_ms,range50_ms,insert200_ms,update200_ms,delete200_ms\n";
-    for (int n : {10000, 25000, 50000, 100000})
-    {
+    if (kind == "list")
         measure<LinkedList>("Linked List", rows.get(), n);
+    else if (kind == "bst")
         measure<BST>("BST", rows.get(), n);
+    else if (kind == "avl")
         measure<AVL>("AVL", rows.get(), n);
+    else
+        throw runtime_error("Invalid benchmark structure");
+    return 0;
+}
+
+int benchmark(char* program)
+{
+    cout << "N,structure,build_ms,search1000_ms,range50_ms,insert200_ms,"
+         << "update200_ms,delete200_ms,peak_rss_MB" << endl;
+
+    char mode[] = "--case";
+    char kinds[][5] = {"list", "bst", "avl"};
+    char sizes[][7] = {"10000", "25000", "50000", "100000"};
+    for (auto& sizeText : sizes)
+    {
+        for (auto& kind : kinds)
+        {
+            char* args[] = {program, mode, kind, sizeText, nullptr};
+            pid_t child;
+            if (posix_spawnp(&child, program, nullptr, nullptr, args, environ) != 0)
+                throw runtime_error("Could not start benchmark worker");
+
+            int status = 0;
+            pid_t result;
+            do
+            {
+                result = waitpid(child, &status, 0);
+            } while (result == -1 && errno == EINTR);
+
+            if (result != child || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+                throw runtime_error(string(kind) + " failed at N=" + sizeText);
+        }
     }
     cout << "All 12 benchmark checks passed.\n";
     return 0;
@@ -170,22 +230,22 @@ int benchmark()
 
 int main(int argc, char* argv[])
 {
-    if (argc == 2 && string(argv[1]) == "--benchmark")
+    if (argc != 1)
     {
         try
         {
-            return benchmark();
+            if (argc == 2 && string(argv[1]) == "--benchmark")
+                return benchmark(argv[0]);
+            if (argc == 4 && string(argv[1]) == "--case")
+                return benchmarkCase(argv[2], argv[3]);
+            cerr << "Usage: ./vehicle [--benchmark]\n";
+            return 1;
         }
         catch (const exception& error)
         {
             cerr << "Benchmark stopped: " << error.what() << '\n';
             return 1;
         }
-    }
-    if (argc != 1)
-    {
-        cerr << "Usage: ./vehicle [--benchmark]\n";
-        return 1;
     }
 
     LinkedList list;

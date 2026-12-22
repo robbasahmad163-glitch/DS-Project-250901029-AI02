@@ -43,6 +43,93 @@ private:
         delete temp;
     }
 
+    Node* deleteNode(Node* temp, int id)
+    {
+        if (temp == nullptr)
+        {
+            return nullptr;
+        }
+
+        if (id < temp->data.registrationID)
+        {
+            temp->left = deleteNode(temp->left, id);
+        }
+
+        else if (id > temp->data.registrationID)
+        {
+            temp->right = deleteNode(temp->right, id);
+        }
+
+        else
+        {
+            if (temp->left == nullptr)
+            {
+                Node* child = temp->right;
+                delete temp;
+                return child;
+            }
+
+            if (temp->right == nullptr)
+            {
+                Node* child = temp->left;
+                delete temp;
+                return child;
+            }
+
+            Node* successor = temp->right;
+
+            while (successor->left != nullptr)
+            {
+                successor = successor->left;
+            }
+
+            temp->data = successor->data;
+
+            temp->right = deleteNode(
+                temp->right,
+                successor->data.registrationID
+            );
+        }
+
+        return temp;
+    }
+
+    int findRange(Node* temp, int low, int high, bool show)
+    {
+        if (temp == nullptr)
+        {
+            return 0;
+        }
+
+        int count = 0;
+        int id = temp->data.registrationID;
+
+        if (id > low)
+        {
+            count += findRange(temp->left, low, high, show);
+        }
+
+        if (id >= low && id <= high)
+        {
+            count++;
+
+            if (show)
+            {
+                cout << id << " "
+                     << temp->data.ownerName << " "
+                     << temp->data.vehicleName << " "
+                     << temp->data.modelYear << endl;
+            }
+        }
+
+        if (id < high)
+        {
+            count += findRange(temp->right, low, high, show);
+        }
+
+        return count;
+    }
+
 public:
 
     BST()
@@ -130,6 +217,37 @@ public:
         {
             insert(vehicles[i]);
         }
+    }
+
+    bool update(const Vehicle& v)
+    {
+        Vehicle* found = search(v.registrationID);
+
+        if (found == nullptr)
+        {
+            return false;
+        }
+
+        *found = v;
+
+        return true;
+    }
+
+    bool remove(int id)
+    {
+        if (search(id) == nullptr)
+        {
+            return false;
+        }
+
+        root = deleteNode(root, id);
+
+        return true;
+    }
+
+    int rangeSearch(int low, int high, bool show = false)
+    {
+        return findRange(root, low, high, show);
     }
 
     ~BST()

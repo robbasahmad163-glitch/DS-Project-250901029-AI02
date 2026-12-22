@@ -16,7 +16,9 @@ int main()
     if (count != size)
     {
         cout << "Dataset loading failed." << endl;
+
         delete[] vehicles;
+
         return 1;
     }
 
@@ -39,6 +41,7 @@ int main()
         cout << "Car: " << result->vehicleName << endl;
         cout << "Year: " << result->modelYear << endl;
     }
+
     else
     {
         cout << "Vehicle not found." << endl;
@@ -60,6 +63,37 @@ int main()
     {
         cout << "Vehicle not found." << endl;
     }
+
+    v.ownerName = "Ahmed";
+
+    if (tree.update(v))
+    {
+        cout << "\nVehicle updated successfully." << endl;
+    }
+
+    Vehicle* updated = tree.search(200001);
+
+    if (updated != nullptr)
+    {
+        cout << "Updated Owner: "
+             << updated->ownerName << endl;
+    }
+
+    if (tree.remove(200001))
+    {
+        cout << "Vehicle deleted successfully." << endl;
+    }
+
+    if (tree.search(200001) == nullptr)
+    {
+        cout << "Deletion verified." << endl;
+    }
+
+    cout << "\nRange Search Results:" << endl;
+
+    int total = tree.rangeSearch(100001, 100005, true);
+
+    cout << "Total vehicles found: " << total << endl;
 
     delete[] vehicles;
 

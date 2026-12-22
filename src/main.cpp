@@ -1,145 +1,236 @@
 #include <iostream>
+#include <sstream>
+#include <string>
+#include <stdexcept>
 #include "Vehicle.h"
 #include "Dataset.h"
+#include "LinkedList.h"
+#include "BST.h"
 #include "AVL.h"
 
 using namespace std;
 
-bool testRotation(int a, int b, int c)
+string readText(const string& prompt)
 {
-    AVL tree;
-    tree.insert({a, "A", "Car", 2020});
-    tree.insert({b, "B", "Car", 2021});
-    tree.insert({c, "C", "Car", 2022});
+    string line;
+    while (true)
+    {
+        cout << prompt;
+        if (!getline(cin, line))
+            return "";
 
-    return tree.getHeight() == 2 && tree.isBalanced()
-        && tree.search(a) && tree.search(b) && tree.search(c);
+        if (line.find_first_not_of(" \t\r") != string::npos)
+            return line;
+
+        cout << "Please enter a value.\n";
+    }
 }
 
-bool testDeletion()
+int readNumber(const string& prompt, int low, int high)
 {
-    AVL small;
-    if (small.remove(10))
-        return false;
-
-    int ids[] = {40, 20, 60, 10, 30, 50, 70};
-    for (int id : ids)
-        small.insert({id, "Test", "Car", 2020});
-
-    int deleted[] = {10, 20, 40};
-    for (int id : deleted)
+    while (true)
     {
-        if (!small.remove(id) || small.search(id) || !small.isBalanced())
-            return false;
+        string line = readText(prompt);
+        if (line.empty())
+            return -1;
+
+        istringstream input(line);
+        int number;
+        char extra;
+        if (input >> number && !(input >> extra) && number >= low && number <= high)
+            return number;
+
+        cout << "Enter a whole number from " << low << " to " << high << ".\n";
     }
+}
 
-    if (!small.search(30) || !small.search(50) ||
-        !small.search(60) || !small.search(70))
-        return false;
-
-    AVL rotation;
-    int keys[] = {4, 2, 5, 1, 3};
-    for (int id : keys)
-        rotation.insert({id, "Test", "Car", 2020});
-
-    return rotation.remove(5) && rotation.isBalanced()
-        && rotation.rangeSearch(1, 5) == 4;
+void display(const Vehicle& v)
+{
+    cout << "ID: " << v.registrationID << "\nOwner: " << v.ownerName
+         << "\nVehicle: " << v.vehicleName << "\nYear: " << v.modelYear << "\n";
 }
 
 int main()
 {
-    if (!testRotation(30, 20, 10) || !testRotation(10, 20, 30) ||
-        !testRotation(30, 10, 20) || !testRotation(10, 30, 20))
+    LinkedList list;
+    BST bst;
+    AVL avl;
+    const int maxID = 2147483647;
+    const string names[] = {"", "Linked List", "BST", "AVL Tree"};
+
+    cout << "VEHICLE REGISTRATION SEARCH ENGINE\n";
+    cout << "Run from the project folder containing vehicles.csv.\n";
+    int size = readNumber("Records to load (1-100000): ", 1, 100000);
+    if (size == -1)
+        return 0;
+
+    Vehicle* records = new Vehicle[size];
+    int count = 0;
+    try
     {
-        cout << "Rotation test failed." << endl;
+        count = loadDataset(records, size);
+    }
+    catch (const logic_error&)
+    {
+        cout << "Invalid numeric field in vehicles.csv. Check the generated file.\n";
+        delete[] records;
         return 1;
     }
-    cout << "LL, RR, LR and RL tests passed." << endl;
-
-    const int size = 100000;
-    Vehicle* vehicles = new Vehicle[size];
-    int count = loadDataset(vehicles, size);
 
     if (count != size)
     {
-        cout << "Expected 100000 rows. Loaded " << count << endl;
-        delete[] vehicles;
+        cout << "Loaded " << count << " of " << size << " rows. Check vehicles.csv.\n";
+        delete[] records;
         return 1;
     }
 
-    AVL tree;
-    tree.loadUnique(vehicles, count);
-    delete[] vehicles;
+    list.loadUnique(records, count);
+    bst.loadUnique(records, count);
+    avl.loadUnique(records, count);
+    delete[] records;
 
-    for (int id = 100001; id <= 200000; id++)
+    cout << "Loaded " << count << " records into each structure.\n";
+    cout << "Edits affect all three structures for this session only.\n";
+
+    int selected = 1;
+    while (true)
     {
-        if (tree.search(id) == nullptr)
+        cout << "\nSearch using: " << names[selected] << " | Records: " << count << "\n"
+             << "1. Search by ID\n"
+             << "2. Search ID range\n"
+             << "3. Register vehicle\n"
+             << "4. Update vehicle\n"
+             << "5. Delete vehicle\n"
+             << "6. Change search structure\n"
+             << "0. Exit\n";
+
+        int choice = readNumber("Choice: ", 0, 6);
+        if (choice <= 0)
+            break;
+
+        if (choice == 6)
         {
-            cout << "Missing ID: " << id << endl;
+            selected = readNumber("1. Linked List  2. BST  3. AVL Tree: ", 1, 3);
+            if (selected == -1)
+                break;
+            continue;
+        }
+
+        if (choice == 2)
+        {
+            int low = readNumber("First ID: ", 1, maxID);
+            if (low == -1)
+                break;
+            int high = readNumber("Last ID: ", low, maxID);
+            if (high == -1)
+                break;
+
+            int mode = readNumber("1. Show records  2. Count only: ", 1, 2);
+            if (mode == -1)
+                break;
+            bool show = (mode == 1);
+            int total;
+            if (selected == 1)
+                total = list.rangeSearch(low, high, show);
+            else if (selected == 2)
+                total = bst.rangeSearch(low, high, show);
+            else
+                total = avl.rangeSearch(low, high, show);
+
+            cout << "Total vehicles found: " << total << "\n";
+            continue;
+        }
+
+        int id = readNumber("Registration ID: ", 1, maxID);
+        if (id == -1)
+            break;
+
+        Vehicle* found;
+        if (selected == 1)
+            found = list.search(id);
+        else if (selected == 2)
+            found = bst.search(id);
+        else
+            found = avl.search(id);
+
+        if (choice == 3 && found != nullptr)
+        {
+            cout << "Duplicate ID. No changes made.\n";
+            continue;
+        }
+        if (choice != 3 && found == nullptr)
+        {
+            cout << "Vehicle not found.\n";
+            continue;
+        }
+        if (choice == 1)
+        {
+            display(*found);
+            continue;
+        }
+
+        bool listOK, bstOK, avlOK;
+        if (choice == 5)
+        {
+            display(*found);
+            int confirm = readNumber("Delete? 1. Yes  0. Cancel: ", 0, 1);
+            if (confirm == -1)
+                break;
+            if (confirm == 0)
+                continue;
+
+            listOK = list.remove(id);
+            bstOK = bst.remove(id);
+            avlOK = avl.remove(id);
+        }
+        else
+        {
+            if (choice == 4)
+                display(*found);
+            Vehicle v;
+            v.registrationID = id;
+            v.ownerName = readText("Owner name: ");
+            if (v.ownerName.empty())
+                break;
+            v.vehicleName = readText("Vehicle name: ");
+            if (v.vehicleName.empty())
+                break;
+            v.modelYear = readNumber("Model year: ", 1886, 2026);
+            if (v.modelYear == -1)
+                break;
+
+            if (choice == 3)
+            {
+                listOK = list.insert(v);
+                bstOK = bst.insert(v);
+                avlOK = avl.insert(v);
+            }
+            else
+            {
+                listOK = list.update(v);
+                bstOK = bst.update(v);
+                avlOK = avl.update(v);
+            }
+        }
+
+        if (!listOK || !bstOK || !avlOK)
+        {
+            cout << "The structures disagree. Restart to reload the original data.\n";
             return 1;
         }
+
+        if (choice == 3)
+        {
+            count++;
+            cout << "Vehicle registered.\n";
+        }
+        else if (choice == 4)
+            cout << "Vehicle updated.\n";
+        else
+        {
+            count--;
+            cout << "Vehicle deleted.\n";
+        }
     }
-
-    cout << "Verified all 100000 vehicle IDs." << endl;
-    cout << "AVL height: " << tree.getHeight() << endl;
-
-    Vehicle* result = tree.search(106110);
-    cout << result->registrationID << " " << result->ownerName << " "
-         << result->vehicleName << " " << result->modelYear << endl;
-
-    Vehicle v = {200001, "Robbas", "Honda Civic", 2025};
-
-    if (!tree.insert(v) || tree.search(200001) == nullptr ||
-        tree.insert(v) || tree.search(999999) != nullptr)
-    {
-        cout << "Insertion or search test failed." << endl;
-        return 1;
-    }
-
-    cout << "Insertion, duplicate and missing ID tests passed." << endl;
-
-    if (!tree.isBalanced())
-    {
-        cout << "AVL balance check failed." << endl;
-        return 1;
-    }
-
-    cout << "AVL balance and stored heights verified." << endl;
-    if (!testDeletion())
-    {
-        cout << "Deletion test failed." << endl;
-        return 1;
-    }
-    cout << "All three deletion cases and rebalancing passed." << endl;
-
-    v.ownerName = "Ahmed";
-    if (!tree.update(v))
-        return 1;
-
-    Vehicle* updated = tree.search(v.registrationID);
-    if (updated == nullptr || updated->ownerName != "Ahmed")
-        return 1;
-    cout << "Updated owner: " << updated->ownerName << endl;
-
-    if (!tree.remove(v.registrationID) || tree.search(v.registrationID) ||
-        tree.remove(v.registrationID) || tree.update(v) || !tree.isBalanced())
-    {
-        cout << "Record removal check failed." << endl;
-        return 1;
-    }
-    cout << "Deletion verified. Tree is balanced." << endl;
-
-    cout << "Range search results:" << endl;
-    int total = tree.rangeSearch(100001, 100005, true);
-    cout << "Total vehicles found: " << total << endl;
-
-    if (total != 5 || tree.rangeSearch(100001, 100001) != 1 ||
-        tree.rangeSearch(100005, 100001) != 0 ||
-        tree.rangeSearch(200001, 200010) != 0)
-    {
-        cout << "Range test failed." << endl;
-        return 1;
-    }
-    cout << "All AVL tests passed." << endl;
     return 0;
 }

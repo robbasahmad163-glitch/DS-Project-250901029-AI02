@@ -1,101 +1,79 @@
 #include <iostream>
 #include "Vehicle.h"
 #include "Dataset.h"
-#include "BST.h"
+#include "AVL.h"
 
 using namespace std;
 
+bool testRotation(int a, int b, int c)
+{
+    AVL tree;
+    tree.insert({a, "A", "Car", 2020});
+    tree.insert({b, "B", "Car", 2021});
+    tree.insert({c, "C", "Car", 2022});
+
+    return tree.getHeight() == 2 && tree.isBalanced()
+        && tree.search(a) && tree.search(b) && tree.search(c);
+}
+
 int main()
 {
-    int size = 100000;
+    if (!testRotation(30, 20, 10) || !testRotation(10, 20, 30) ||
+        !testRotation(30, 10, 20) || !testRotation(10, 30, 20))
+    {
+        cout << "Rotation test failed." << endl;
+        return 1;
+    }
+    cout << "LL, RR, LR and RL tests passed." << endl;
 
+    const int size = 100000;
     Vehicle* vehicles = new Vehicle[size];
-
     int count = loadDataset(vehicles, size);
 
     if (count != size)
     {
-        cout << "Dataset loading failed." << endl;
-
+        cout << "Expected 100000 rows. Loaded " << count << endl;
         delete[] vehicles;
-
         return 1;
     }
 
-    cout << "Total records loaded: " << count << endl;
-
-    BST tree;
-
+    AVL tree;
     tree.loadUnique(vehicles, count);
+    delete[] vehicles;
 
-    cout << "BST created successfully." << endl;
+    for (int id = 100001; id <= 200000; id++)
+    {
+        if (tree.search(id) == nullptr)
+        {
+            cout << "Missing ID: " << id << endl;
+            return 1;
+        }
+    }
+
+    cout << "Verified all 100000 vehicle IDs." << endl;
+    cout << "AVL height: " << tree.getHeight() << endl;
 
     Vehicle* result = tree.search(106110);
-
-    if (result != nullptr)
-    {
-        cout << "\nVehicle Found" << endl;
-
-        cout << "ID: " << result->registrationID << endl;
-        cout << "Owner: " << result->ownerName << endl;
-        cout << "Car: " << result->vehicleName << endl;
-        cout << "Year: " << result->modelYear << endl;
-    }
-
-    else
-    {
-        cout << "Vehicle not found." << endl;
-    }
+    cout << result->registrationID << " " << result->ownerName << " "
+         << result->vehicleName << " " << result->modelYear << endl;
 
     Vehicle v = {200001, "Robbas", "Honda Civic", 2025};
 
-    if (tree.insert(v))
+    if (!tree.insert(v) || tree.search(200001) == nullptr ||
+        tree.insert(v) || tree.search(999999) != nullptr)
     {
-        cout << "\nVehicle inserted successfully." << endl;
+        cout << "Insertion or search test failed." << endl;
+        return 1;
     }
 
-    if (!tree.insert(v))
+    cout << "Insertion, duplicate and missing ID tests passed." << endl;
+
+    if (!tree.isBalanced())
     {
-        cout << "Duplicate ID detected." << endl;
+        cout << "AVL balance check failed." << endl;
+        return 1;
     }
 
-    if (tree.search(999999) == nullptr)
-    {
-        cout << "Vehicle not found." << endl;
-    }
-
-    v.ownerName = "Ahmed";
-
-    if (tree.update(v))
-    {
-        cout << "\nVehicle updated successfully." << endl;
-    }
-
-    Vehicle* updated = tree.search(200001);
-
-    if (updated != nullptr)
-    {
-        cout << "Updated Owner: "
-             << updated->ownerName << endl;
-    }
-
-    if (tree.remove(200001))
-    {
-        cout << "Vehicle deleted successfully." << endl;
-    }
-
-    if (tree.search(200001) == nullptr)
-    {
-        cout << "Deletion verified." << endl;
-    }
-
-    cout << "\nRange Search Results:" << endl;
-
-    int total = tree.rangeSearch(100001, 100005, true);
-
-    cout << "Total vehicles found: " << total << endl;
-
-    delete[] vehicles;
-
+    cout << "AVL balance and stored heights verified." << endl;
     return 0;
 }

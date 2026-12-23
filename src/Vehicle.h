@@ -4,7 +4,6 @@
 #include <string>
 using namespace std;
 
-// Structure to store vehicle information
 struct Vehicle
 {
     int registrationID;

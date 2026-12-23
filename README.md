@@ -1,76 +1,61 @@
 # Vehicle Registration Search Engine
 
-## Student Information
+Robbas Ahmed Mir · 250901029 · AI02  
+Institute of Space Technology · 209111 Data Structures · Fall 2026  
+Instructor: Hashim Ayub
 
-- Name: Robbas Ahmed Mir
-- Registration Number: 250901029
-- Section: AI02
-- Course: Data Structures
-- Instructor: Hashim Ayub
-- Semester: Fall 2026
-- Institute: Institute of Space Technology
+## Problem
 
-## Problem Statement
+A vehicle registry must quickly find one registration or retrieve a block of IDs while keeping ownership changes consistent. This C++11 project compares a singly linked list, a binary search tree (BST) and an AVL tree on the same records and requests.
 
-Searching and managing vehicle registration records becomes
-challenging as the number of vehicles increases. This project
-aims to compare three different data structures for efficient
-vehicle registration, retrieval and range-based searching
-using a large dataset.
+## Build and run
 
-## Data Structures
+Use macOS or Linux and run from the project root. The generator writes 100,000 synthetic records to vehicles.csv. Skip the first two commands if you already have that file and want to preserve it.
 
-1. Singly Linked List (Baseline)
-2. Binary Search Tree (Intermediate)
-3. AVL Tree (Optimized)
+```sh
+clang++ -std=c++11 -O2 data_scripts/GenerateData.cpp -o generate.out
+./generate.out
+clang++ -std=c++11 -O2 -Wall -Wextra src/main.cpp -o vehicle
+./vehicle
+```
 
-## Main Operations
+Choose 1–100000 records. Use 1 for an ID lookup, 2 for an inclusive range, 3 to register, 4 to update, 5 to delete, 6 to change the search structure and 0 to exit. Writes update all three indexes for this session. The source CSV remains unchanged.
 
-- Insert vehicle records
-- Search vehicles by registration ID
-- Delete vehicle records
-- Update vehicle information
-- Perform range-based searches
+Each record contains a unique registration ID from 100001 to 200000, an owner, a vehicle name and a model year. The generator shuffles IDs with seed 42. The C runtime can affect the order. See [sample records](data_scripts/sample.csv).
 
-## Dataset
+## Reproduce the measurements
 
-The project will use 100,000 synthetically generated vehicle
-records containing the following attributes:
+```sh
+./vehicle --benchmark
+./vehicle --stress
+```
 
-- Registration ID
-- Owner Name
-- Vehicle Name
-- Model Year
+Each command launches 12 independent workers covering three structures and four input sizes. Workers on the same dataset size load identical CSV prefixes. The steady clock measures elapsed milliseconds. Peak resident memory includes the input array, the index and the worker's buffers. One MB is 1,000,000 bytes. Each successful run replaces its corresponding log.
 
-## Benchmarking
+- [Timing results](benchmarks/timing.csv) include construction, 1,000 successful searches, 50 range counts and 200 operations per edit type. Parsing and printing are outside the timers.
+- [Stress results](benchmarks/stress.csv) cover 1,000 rounds of 12 operations each. Each round performs five hits, one miss, one range count, one insert, one update, a read-back, one deletion and a check for absence. Timing includes in-loop checks and excludes initial construction.
 
-The performance of all three data structures will be
-compared using the following dataset sizes:
+## Mac results
 
-- 10,000 records
-- 25,000 records
-- 50,000 records
-- 100,000 records
+Apple M1 · 8 GiB RAM · macOS 27.3 · clang++ with -O2. Results are single observations from commit 7454ce6. Times are totals per batch.
 
-A stress test of at least 10,000 mixed operations will
-also be performed.
+| Records | Linked list (ms) | BST (ms) | AVL (ms) |
+|---:|---:|---:|---:|
+| 10,000 | 117.456 | 0.700 | 0.579 |
+| 25,000 | 254.838 | 0.998 | 0.660 |
+| 50,000 | 530.914 | 1.282 | 0.966 |
+| 100,000 | 1055.625 | 2.924 | 1.815 |
 
-## Performance Metrics
+![Mixed operations, stress memory, build and lookup times](benchmarks/comparison.png)
 
-- Execution Time (ms)
-- Peak Memory Usage (MB)
-- Time Complexity
-- Space Complexity
+At 100,000 records the AVL tree completed the mixed workload in 1.815 ms with a peak of 17.727 MB. The BST took 2.924 ms and peaked at 16.089 MB. The list took 1055.625 ms and peaked at 16.105 MB.
 
-## Technologies Used
+AVL had the lowest mixed time at all four sizes. Its rotations keep lookup paths logarithmic. The linked list built fastest by prepending trusted unique keys, but its linear scans made it slowest for the mixed workload. The BST had the fastest new-ID insertion batch at 100,000 records. Sorted input can turn it into a chain. The two query plots use logarithmic scales because the list and tree results differ by orders of magnitude.
 
-- Programming Language: C++
-- Development Environment: Visual Studio Code
-- Version Control: Git and GitHub
+## Layout and assistance
 
-## Project Objective
+- src/ contains the three indexes, vehicle model, CSV loader and CLI.
+- data_scripts/ contains the generator and sample data.
+- benchmarks/ contains the exported CSVs and graph.
 
-To determine which data structure performs best and
-which performs worst for vehicle registration operations
-based on experimental results and theoretical complexity
-analysis.
+The data is synthetic. OpenAI ChatGPT and Codex assisted with implementation, testing, analysis, plots and documentation.
